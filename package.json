@@ -1,0 +1,38 @@
+{
+  "name": "asset-mover",
+  "version": "1.0.0",
+  "author": "",
+  "license": "MIT",
+  "description": "Solving a client problem",
+  "scripts": {
+    "start": "vite",
+    "browserslist": "> 0.5%, last 2 versions, not dead",
+    "build": "vite build",
+    "upload": "node ./scripts/upload.js",
+    "build:upload": "npm run build && npm run upload",
+    "deploy-to-fm": "npm run build && npm run upload",
+    "openfile": "node ./scripts/openFileOnServer",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "eslint": "^8.16.0",
+    "eslint-config-prettier": "^8.5.0",
+    "open": "^8.2.1",
+    "postcss": "^8.4.16",
+    "prettier": "2.6.2",
+    "process": "^0.11.10",
+    "vite": "^6.1.0",
+    "vite-plugin-css-injected-by-js": "^3.5.2",
+    "vite-plugin-singlefile": "^2.1.0"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.1.16",
+    "@tanstack/react-query": "^5.100.14",
+    "@vitejs/plugin-react": "^4.3.4",
+    "fm-gofer": "^1.11.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "tailwindcss": "^4.1.16"
+  },
+  "widgetType": "React"
+}
