@@ -1,37 +1,49 @@
 import React from "react";
+import { Box, MoveHorizontal } from "lucide-react";
 
-function TitleRow({ title, isActive, onClick }) {
-  return (
-    <button className={`title-row ${isActive ? "is-active" : ""}`} onClick={onClick} type="button">
-      <div className="title-row-main">
-        <p className="title-row-name">{title.name}</p>
-        <p className="title-row-meta">#{title.titleNumber}</p>
-      </div>
-      <span className="pill">{title.assets.length} assets</span>
-    </button>
-  );
-}
-
-function AssetSelectorList({ sourceTitle, selectedAssetIds, transferMode, toggleAsset }) {
+function AssetSelectorList({
+  sourceTitle,
+  selectedAssetIds,
+  transferMode,
+  toggleAsset,
+  searchTerm,
+}) {
   if (!sourceTitle) {
-    return <p className="empty-state">Pick a title to inspect assets.</p>;
+    return <p className="empty-state">No source title loaded.</p>;
   }
 
   if (!sourceTitle.assets.length) {
     return <p className="empty-state">No assets found in this title.</p>;
   }
 
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const filteredAssets =
+    normalizedSearch.length === 0
+      ? sourceTitle.assets
+      : sourceTitle.assets.filter((asset) =>
+          asset.name.toLowerCase().includes(normalizedSearch)
+        );
+
+  if (!filteredAssets.length) {
+    return (
+      <p className="empty-state">No assets match "{searchTerm.trim()}".</p>
+    );
+  }
+
   if (transferMode === "all") {
     return (
       <div className="all-assets-preview">
-        <p>All {sourceTitle.assets.length} assets in this title will move together.</p>
+        <p>
+          All {filteredAssets.length} matching assets in this title will move
+          together.
+        </p>
       </div>
     );
   }
 
   return (
     <div className="asset-list">
-      {sourceTitle.assets.map((asset) => (
+      {filteredAssets.map((asset) => (
         <label key={asset.id} className="asset-item">
           <input
             checked={selectedAssetIds.includes(asset.id)}
@@ -39,7 +51,9 @@ function AssetSelectorList({ sourceTitle, selectedAssetIds, transferMode, toggle
             type="checkbox"
           />
           <span className="asset-item-name">{asset.name}</span>
-          <span className="asset-item-date">{asset.creationDate || "No date"}</span>
+          <span className="asset-item-date">
+            {asset.creationDate || "No date"}
+          </span>
         </label>
       ))}
     </div>
@@ -47,10 +61,7 @@ function AssetSelectorList({ sourceTitle, selectedAssetIds, transferMode, toggle
 }
 
 function SourcePanel({
-  titles,
   sourceTitle,
-  sourceTitleId,
-  setSourceTitleId,
   transferMode,
   setTransferMode,
   selectedAssetIds,
@@ -58,22 +69,29 @@ function SourcePanel({
   selectAllSourceAssets,
   clearSelectedAssets,
 }) {
+  const [searchTerm, setSearchTerm] = React.useState("");
+
+  React.useEffect(() => {
+    if (transferMode === "all") {
+      setSearchTerm("");
+    }
+  }, [transferMode]);
+
   return (
     <article className="panel left-panel">
       <header className="panel-header">
         <h2>Source</h2>
-        <p>Select a title and choose what to move.</p>
+        <p>Review the selected title and choose what to move.</p>
       </header>
 
-      <div className="title-list">
-        {titles.map((title) => (
-          <TitleRow
-            key={title.id}
-            isActive={title.id === sourceTitleId}
-            onClick={() => setSourceTitleId(title.id)}
-            title={title}
-          />
-        ))}
+      <div className="source-title-card" role="status" aria-live="polite">
+        <p className="source-title-label">Source title</p>
+        <p className="source-title-name">{sourceTitle?.name ?? "Untitled"}</p>
+        <p className="source-title-meta">
+          {`${sourceTitle?.assets.length ?? 0} asset${
+            (sourceTitle?.assets.length ?? 0) !== 1 ? "s" : ""
+          } available`}
+        </p>
       </div>
 
       <div className="mode-toggle" role="radiogroup" aria-label="Transfer mode">
@@ -85,6 +103,7 @@ function SourcePanel({
             type="radio"
             value="all"
           />
+          <Box className="mode-option-icon" aria-hidden="true" />
           Move whole title
         </label>
         <label>
@@ -95,23 +114,38 @@ function SourcePanel({
             type="radio"
             value="some"
           />
+          <MoveHorizontal className="mode-option-icon" aria-hidden="true" />
           Move selected assets
         </label>
       </div>
 
       {transferMode === "some" && (
-        <div className="asset-actions">
-          <button onClick={selectAllSourceAssets} type="button">
-            Select all
-          </button>
-          <button onClick={clearSelectedAssets} type="button">
-            Clear
-          </button>
+        <div className="asset-toolbar">
+          <label className="asset-search-field" htmlFor="source-asset-search">
+            <span>Search assets</span>
+            <input
+              id="source-asset-search"
+              type="search"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Filter by asset name"
+            />
+          </label>
+
+          <div className="asset-actions">
+            <button onClick={selectAllSourceAssets} type="button">
+              Select all
+            </button>
+            <button onClick={clearSelectedAssets} type="button">
+              Clear
+            </button>
+          </div>
         </div>
       )}
 
       <AssetSelectorList
         selectedAssetIds={selectedAssetIds}
+        searchTerm={searchTerm}
         sourceTitle={sourceTitle}
         toggleAsset={toggleAsset}
         transferMode={transferMode}

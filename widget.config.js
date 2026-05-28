@@ -1,6 +1,6 @@
 module.exports = {
-  widgetName: "jsDev",
+  widgetName: "asset-mover",
   server: "$",
-  file: "jsDev",
+  file: "PacificTitle_Nimbus",
   uploadScript: "UploadToHTML",
 };

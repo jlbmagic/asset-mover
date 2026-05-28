@@ -8,10 +8,10 @@ const queryClient = new QueryClient();
 const container = document.getElementById("root");
 const root = createRoot(container);
 
-function render(companyId) {
+function render(companyId, titleId) {
   root.render(
     <QueryClientProvider client={queryClient}>
-      <AssetMoverProvider initialCompanyId={companyId}>
+      <AssetMoverProvider initialCompanyId={companyId} initialTitleId={titleId}>
         <App />
       </AssetMoverProvider>
     </QueryClientProvider>
@@ -20,6 +20,6 @@ function render(companyId) {
 
 window.loadApp = (json) => {
   const object = JSON.parse(json);
-  const { companyId } = object;
-  render(companyId);
+  const { companyId, titleId } = object;
+  render(companyId, titleId);
 };

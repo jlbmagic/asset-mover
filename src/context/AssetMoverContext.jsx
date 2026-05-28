@@ -6,7 +6,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mockCompaniesResponse, mockTitlesResponse } from "../data/mockData";
 import { SCRIPT_NAMES, isFileMakerRuntime, runFileMakerScript } from "../lib/fmClient";
 
@@ -44,24 +44,51 @@ function normalizeTitle(rawTitle) {
   const assets = extractAssetsFromTitle(rawTitle);
 
   return {
-    id: String(titleFieldData.__kp_TitleID ?? titleFieldData._kp_TitleID ?? rawTitle?.recordId ?? ""),
+    id: String(
+      titleFieldData.__kp_TitleID ??
+        titleFieldData._kp_TitleID ??
+        rawTitle?.recordId ??
+        ""
+    ),
     titleId: titleFieldData.__kp_TitleID ?? titleFieldData._kp_TitleID ?? null,
     recordId: rawTitle?.recordId,
     modId: rawTitle?.modId,
     name: titleFieldData.Title ?? titleFieldData.title ?? "Untitled",
-    titleNumber: titleFieldData.TitleNumber ?? titleFieldData.titleNumber ?? "--",
+    titleNumber:
+      titleFieldData.TitleNumber ?? titleFieldData.titleNumber ?? "--",
     date: titleFieldData.Date ?? "",
     companyId: titleFieldData._kf_CompanyID ?? titleFieldData.companyId ?? "",
     assets: assets.map((asset) => ({
-      id: String(asset["ttl_ASSET::__kp_Asset_ID"] ?? asset.__kp_Asset_ID ?? asset.assetId ?? asset.recordId ?? ""),
-      assetId: asset["ttl_ASSET::__kp_Asset_ID"] ?? asset.__kp_Asset_ID ?? asset.assetId ?? null,
+      id: String(
+        asset["ttl_ASSET__active::__kp_Asset_ID"] ??
+          asset.__kp_Asset_ID ??
+          asset.assetId ??
+          asset.recordId ??
+          ""
+      ),
+      assetId:
+        asset["ttl_ASSET__active::__kp_Asset_ID"] ??
+        asset.__kp_Asset_ID ??
+        asset.assetId ??
+        null,
       recordId: asset.recordId,
       modId: asset.modId,
-      name: asset["ttl_ASSET::AssetName"] ?? asset.AssetName ?? asset.assetName ?? "Unnamed Asset",
-      creationDate: asset["ttl_ASSET::CreationDate"] ?? asset.CreationDate ?? "",
-      currentLocation: asset["ttl_ASSET::CurrentLocation"] ?? asset.CurrentLocation ?? "",
-      companyId: asset["ttl_ASSET::_kf_CompanyID"] ?? asset._kf_CompanyID ?? "",
-      titleId: String(asset["ttl_ASSET::_kf_TitleID"] ?? asset._kf_TitleID ?? ""),
+      name:
+        asset["ttl_ASSET__active::AssetName__aer"] ??
+        asset.AssetName__aer ??
+        asset.assetName ??
+        "Unnamed Asset",
+      creationDate:
+        asset["ttl_ASSET__active::CreationDate"] ?? asset.CreationDate ?? "",
+      currentLocation:
+        asset["ttl_ASSET__active::CurrentLocation"] ??
+        asset.CurrentLocation ??
+        "",
+      companyId:
+        asset["ttl_ASSET__active::_kf_CompanyID"] ?? asset._kf_CompanyID ?? "",
+      titleId: String(
+        asset["ttl_ASSET__active::_kf_TitleID"] ?? asset._kf_TitleID ?? ""
+      ),
     })),
   };
 }
@@ -98,6 +125,18 @@ function parseBootstrapPayload(payload) {
   }
 
   return null;
+}
+
+function toArray(value) {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  if (value && typeof value === "object") {
+    return [value];
+  }
+
+  return [];
 }
 
 function tryParseJson(value) {
@@ -218,7 +257,12 @@ function runLocalTransfer(mode, payload) {
   };
 }
 
-export function AssetMoverProvider({ children, initialCompanyId }) {
+export function AssetMoverProvider({
+  children,
+  initialCompanyId,
+  initialTitleId,
+}) {
+  const queryClient = useQueryClient();
   const [bootstrapData, setBootstrapData] = useState(() => {
     if (typeof window === "undefined") {
       return null;
@@ -226,9 +270,13 @@ export function AssetMoverProvider({ children, initialCompanyId }) {
 
     return parseBootstrapPayload(window.__ASSET_MOVER_BOOTSTRAP__);
   });
-  const [bootstrapVersion, setBootstrapVersion] = useState(() => (bootstrapData ? 1 : 0));
+  const [bootstrapVersion, setBootstrapVersion] = useState(() =>
+    bootstrapData ? 1 : 0
+  );
 
-  const [sourceTitleId, setSourceTitleId] = useState("");
+  const [sourceTitleId, setSourceTitleId] = useState(() =>
+    initialTitleId ? String(initialTitleId) : ""
+  );
   const [transferMode, setTransferMode] = useState("all");
   const [selectedAssetIds, setSelectedAssetIds] = useState([]);
   const [destinationCompanyId, setDestinationCompanyId] = useState("");
@@ -247,7 +295,10 @@ export function AssetMoverProvider({ children, initialCompanyId }) {
     window.addEventListener("asset-mover:bootstrap", handleBootstrapUpdate);
 
     return () => {
-      window.removeEventListener("asset-mover:bootstrap", handleBootstrapUpdate);
+      window.removeEventListener(
+        "asset-mover:bootstrap",
+        handleBootstrapUpdate
+      );
     };
   }, []);
 
@@ -264,19 +315,29 @@ export function AssetMoverProvider({ children, initialCompanyId }) {
   }, []);
 
   const titlesQuery = useQuery({
-    queryKey: ["asset-mover", "titles", initialCompanyId, bootstrapVersion],
+    queryKey: [
+      "asset-mover",
+      "titles",
+      initialCompanyId,
+      initialTitleId,
+      bootstrapVersion,
+    ],
     queryFn: async () => {
       if (bootstrapData?.titles) {
-        return bootstrapData.titles.map(normalizeTitle);
+        return toArray(bootstrapData.titles).map(normalizeTitle);
       }
 
       if (!isFileMakerRuntime()) {
         return mockTitlesResponse.map(normalizeTitle);
       }
 
-      const result = await runFileMakerScript(SCRIPT_NAMES.fetchData, { type: "assets", companyId: initialCompanyId });
+      const result = await runFileMakerScript(SCRIPT_NAMES.fetchData, {
+        type: "assets",
+        companyId: initialCompanyId,
+        titleId: initialTitleId,
+      });
       const payload = unwrapCollection(result, ["assets", "titles"]);
-console.log("Raw titles payload:", result, "Unwrapped:", payload);
+
       return payload.map(normalizeTitle);
     },
     staleTime: 30_000,
@@ -284,19 +345,20 @@ console.log("Raw titles payload:", result, "Unwrapped:", payload);
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-console.log(titlesQuery.data)
   const companiesQuery = useQuery({
     queryKey: ["asset-mover", "companies", bootstrapVersion],
     queryFn: async () => {
       if (bootstrapData?.companies) {
-        return bootstrapData.companies.map(normalizeCompany);
+        return toArray(bootstrapData.companies).map(normalizeCompany);
       }
 
       if (!isFileMakerRuntime()) {
         return mockCompaniesResponse.map(normalizeCompany);
       }
 
-      const result = await runFileMakerScript(SCRIPT_NAMES.fetchData, { type: "companies" });
+      const result = await runFileMakerScript(SCRIPT_NAMES.fetchData, {
+        type: "companies",
+      });
       const payload = unwrapCollection(result, ["companies", "customers"]);
 
       return payload.map(normalizeCompany);
@@ -307,8 +369,37 @@ console.log(titlesQuery.data)
     refetchOnReconnect: false,
   });
 
+  const destinationTitlesQuery = useQuery({
+    queryKey: ["asset-mover", "destination-titles", destinationCompanyId],
+    queryFn: async () => {
+      if (!destinationCompanyId) {
+        return [];
+      }
+
+      if (!isFileMakerRuntime()) {
+        return mockTitlesResponse
+          .map(normalizeTitle)
+          .filter((title) => title.companyId === destinationCompanyId);
+      }
+
+      const result = await runFileMakerScript(SCRIPT_NAMES.fetchData, {
+        type: "assets",
+        companyId: destinationCompanyId,
+      });
+      const payload = unwrapCollection(result, ["assets", "titles"]);
+
+      return payload.map(normalizeTitle);
+    },
+    enabled: Boolean(destinationCompanyId) && transferMode !== "all",
+    staleTime: 30_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
   const titles = titlesQuery.data ?? [];
   const companies = companiesQuery.data ?? [];
+  const destinationTitles = destinationTitlesQuery.data ?? [];
 
   useEffect(() => {
     if (!titles.length || sourceTitleId) {
@@ -331,26 +422,30 @@ console.log(titlesQuery.data)
     [sourceTitleId, titles]
   );
 
-  const destinationTitles = useMemo(
-    () => titles.filter((title) => title.companyId === destinationCompanyId),
-    [destinationCompanyId, titles]
-  );
-
   useEffect(() => {
     if (!destinationTitles.length) {
       setDestinationTitleId("");
       return;
     }
 
-    const hasValidSelection = destinationTitles.some((title) => title.id === destinationTitleId);
+    if (transferMode === "all") {
+      setDestinationTitleId("");
+      return;
+    }
+
+    const hasValidSelection = destinationTitles.some(
+      (title) => title.id === destinationTitleId
+    );
     if (!hasValidSelection) {
       setDestinationTitleId(destinationTitles[0].id);
     }
-  }, [destinationTitleId, destinationTitles]);
+  }, [destinationTitleId, destinationTitles, transferMode]);
 
   const destinationTitle = useMemo(
-    () => titles.find((title) => title.id === destinationTitleId) ?? null,
-    [destinationTitleId, titles]
+    () =>
+      destinationTitles.find((title) => title.id === destinationTitleId) ??
+      null,
+    [destinationTitleId, destinationTitles]
   );
 
   useEffect(() => {
@@ -385,7 +480,7 @@ console.log(titlesQuery.data)
         throw new Error("Choose a destination company.");
       }
 
-      if (!destinationTitleId) {
+      if (transferMode !== "all" && !destinationTitleId) {
         throw new Error("Choose a destination title.");
       }
 
@@ -400,17 +495,22 @@ console.log(titlesQuery.data)
         throw new Error("Select one or more assets to transfer.");
       }
 
+      const destinationPayload = {
+        companyId: destinationCompanyId,
+      };
+
+      if (transferMode !== "all") {
+        destinationPayload.titleId = destinationTitle?.titleId;
+        destinationPayload.titleRecordId = destinationTitle?.recordId;
+      }
+
       const payload = {
         source: {
           titleId: sourceTitle.titleId,
           titleRecordId: sourceTitle.recordId,
           companyId: sourceTitle.companyId,
         },
-        destination: {
-          companyId: destinationCompanyId,
-          titleId: destinationTitle?.titleId,
-          titleRecordId: destinationTitle?.recordId,
-        },
+        destination: destinationPayload,
         transferMode,
         assetIds,
         requestedAt: new Date().toISOString(),
@@ -422,10 +522,27 @@ console.log(titlesQuery.data)
 
       return runFileMakerScript(SCRIPT_NAMES.transfer, payload);
     },
+    onSuccess: async (result) => {
+      if (String(result?.result ?? "").toLowerCase() !== "success") {
+        return;
+      }
+
+      setSelectedAssetIds([]);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["asset-mover", "titles"],
+      });
+
+      if (destinationCompanyId) {
+        await queryClient.invalidateQueries({
+          queryKey: ["asset-mover", "destination-titles", destinationCompanyId],
+        });
+      }
+    },
   });
 
   const canTransfer = useMemo(() => {
-    if (!sourceTitle || !destinationCompanyId || !destinationTitleId) {
+    if (!sourceTitle || !destinationCompanyId) {
       return false;
     }
 
@@ -434,8 +551,13 @@ console.log(titlesQuery.data)
     }
 
     return selectedAssetIds.length > 0;
-  }, [destinationCompanyId, destinationTitleId, selectedAssetIds.length, sourceTitle, transferMode]);
-console.log(titles)
+  }, [
+    destinationCompanyId,
+    selectedAssetIds.length,
+    sourceTitle,
+    transferMode,
+  ]);
+
   const value = {
     runtime: {
       isFileMaker: isFileMakerRuntime(),
@@ -462,6 +584,11 @@ console.log(titles)
     setDestinationTitleId,
     destinationTitle,
     destinationTitles,
+    isDestinationTitlesLoading:
+      transferMode !== "all" &&
+      (destinationTitlesQuery.isLoading || destinationTitlesQuery.isFetching),
+    destinationTitlesError:
+      transferMode !== "all" ? destinationTitlesQuery.error : null,
     canTransfer,
     isLoading: titlesQuery.isLoading || companiesQuery.isLoading,
     isError: titlesQuery.isError || companiesQuery.isError,
@@ -469,7 +596,11 @@ console.log(titles)
     transferMutation,
   };
 
-  return <AssetMoverContext.Provider value={value}>{children}</AssetMoverContext.Provider>;
+  return (
+    <AssetMoverContext.Provider value={value}>
+      {children}
+    </AssetMoverContext.Provider>
+  );
 }
 
 export function useAssetMover() {
