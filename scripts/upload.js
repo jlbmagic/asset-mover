@@ -7,7 +7,7 @@ console.log(widgetName, uploadScript, file, server);
 const open = require("open");
 const path = require("path");
 
-const fileUrl = `fmp://${server}/${file}?script=${uploadScript}&param=`;
+const fileUrl = `fmp26://${server}/${file}?script=${uploadScript}&param=`;
 
 const thePath = path.join(__dirname, "../", "dist", "index.html");
 const params = { widgetName, thePath };

@@ -78,6 +78,11 @@ function normalizeTitle(rawTitle) {
         asset.AssetName__aer ??
         asset.assetName ??
         "Unnamed Asset",
+      barcode:
+        asset["ttl_ASSET__active::PTABarcode"] ??
+        asset.PTABarcode ??
+        asset.ptaBarcode ??
+        "",
       creationDate:
         asset["ttl_ASSET__active::CreationDate"] ?? asset.CreationDate ?? "",
       currentLocation:
@@ -491,7 +496,7 @@ export function AssetMoverProvider({
               .filter((asset) => selectedAssetIds.includes(asset.id))
               .map((asset) => asset.assetId);
 
-      if (!assetIds.length) {
+      if (transferMode !== "all" && !assetIds.length) {
         throw new Error("Select one or more assets to transfer.");
       }
 
@@ -547,7 +552,7 @@ export function AssetMoverProvider({
     }
 
     if (transferMode === "all") {
-      return sourceTitle.assets.length > 0;
+      return true;
     }
 
     return selectedAssetIds.length > 0;

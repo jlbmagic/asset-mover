@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
+import { assetMoverFieldMap } from "./config/assetMoverConfig";
 import { AssetMoverProvider } from "./context/AssetMoverContext";
 
 const queryClient = new QueryClient();
@@ -11,7 +12,11 @@ const root = createRoot(container);
 function render(companyId, titleId) {
   root.render(
     <QueryClientProvider client={queryClient}>
-      <AssetMoverProvider initialCompanyId={companyId} initialTitleId={titleId}>
+      <AssetMoverProvider
+        fieldMap={assetMoverFieldMap}
+        initialCompanyId={companyId}
+        initialTitleId={titleId}
+      >
         <App />
       </AssetMoverProvider>
     </QueryClientProvider>

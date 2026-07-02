@@ -1,6 +1,11 @@
 import React from "react";
 import { Box, MoveHorizontal } from "lucide-react";
 
+const alphabeticalCollator = new Intl.Collator(undefined, {
+  sensitivity: "base",
+  numeric: true,
+});
+
 function AssetSelectorList({
   sourceTitle,
   selectedAssetIds,
@@ -13,7 +18,7 @@ function AssetSelectorList({
   }
 
   if (!sourceTitle.assets.length) {
-    return <p className="empty-state">No assets found in this title.</p>;
+    return null;
   }
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -23,10 +28,15 @@ function AssetSelectorList({
       : sourceTitle.assets.filter((asset) =>
           asset.name.toLowerCase().includes(normalizedSearch)
         );
+  const sortedAssets = [...filteredAssets].sort((left, right) =>
+    alphabeticalCollator.compare(left.name ?? "", right.name ?? "")
+  );
 
-  if (!filteredAssets.length) {
+  if (!sortedAssets.length) {
     return (
-      <p className="empty-state">No assets match "{searchTerm.trim()}".</p>
+      <p className="empty-state source-empty-state">
+        No assets match "{searchTerm.trim()}".
+      </p>
     );
   }
 
@@ -34,7 +44,7 @@ function AssetSelectorList({
     return (
       <div className="all-assets-preview">
         <p>
-          All {filteredAssets.length} matching assets in this title will move
+          All {sortedAssets.length} matching assets in this title will move
           together.
         </p>
       </div>
@@ -43,14 +53,19 @@ function AssetSelectorList({
 
   return (
     <div className="asset-list">
-      {filteredAssets.map((asset) => (
+      {sortedAssets.map((asset) => (
         <label key={asset.id} className="asset-item">
           <input
             checked={selectedAssetIds.includes(asset.id)}
             onChange={() => toggleAsset(asset.id)}
             type="checkbox"
           />
-          <span className="asset-item-name">{asset.name}</span>
+          <span className="asset-item-name">
+            {asset.barcode && (
+              <span className="asset-item-barcode">{asset.barcode}</span>
+            )}
+            {asset.name}
+          </span>
           <span className="asset-item-date">
             {asset.creationDate || "No date"}
           </span>
@@ -70,12 +85,19 @@ function SourcePanel({
   clearSelectedAssets,
 }) {
   const [searchTerm, setSearchTerm] = React.useState("");
+  const hasChildAssets = Boolean(sourceTitle?.assets?.length);
 
   React.useEffect(() => {
     if (transferMode === "all") {
       setSearchTerm("");
     }
   }, [transferMode]);
+
+  React.useEffect(() => {
+    if (!hasChildAssets && transferMode !== "all") {
+      setTransferMode("all");
+    }
+  }, [hasChildAssets, setTransferMode, transferMode]);
 
   return (
     <article className="panel left-panel">
@@ -106,20 +128,22 @@ function SourcePanel({
           <Box className="mode-option-icon" aria-hidden="true" />
           Move whole title
         </label>
-        <label>
-          <input
-            checked={transferMode === "some"}
-            name="transfer-mode"
-            onChange={() => setTransferMode("some")}
-            type="radio"
-            value="some"
-          />
-          <MoveHorizontal className="mode-option-icon" aria-hidden="true" />
-          Move selected assets
-        </label>
+        {hasChildAssets && (
+          <label>
+            <input
+              checked={transferMode === "some"}
+              name="transfer-mode"
+              onChange={() => setTransferMode("some")}
+              type="radio"
+              value="some"
+            />
+            <MoveHorizontal className="mode-option-icon" aria-hidden="true" />
+            Move selected assets
+          </label>
+        )}
       </div>
 
-      {transferMode === "some" && (
+      {transferMode === "some" && hasChildAssets && (
         <div className="asset-toolbar">
           <label className="asset-search-field" htmlFor="source-asset-search">
             <span>Search assets</span>

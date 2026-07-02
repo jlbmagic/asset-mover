@@ -24,6 +24,7 @@ html,
 body,
 #root {
 	margin: 0;
+	height: 100%;
 	min-height: 100%;
 	font-family: "Space Grotesk", "Avenir Next", "Segoe UI", sans-serif;
 	background:
@@ -36,8 +37,11 @@ body,
 .shell {
 	margin: 0 auto;
 	max-width: 1400px;
-	min-height: 100vh;
+	height: 100vh;
 	padding: 24px 20px 28px;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 }
 
 .hero {
@@ -192,7 +196,8 @@ body,
 	display: grid;
 	grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
 	gap: 16px;
-	min-height: calc(100vh - 180px);
+	flex: 1;
+	min-height: 0;
 }
 
 .panel {
@@ -203,12 +208,15 @@ body,
 	box-shadow: var(--shadow);
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: 12px;
+	height: 100%;
+	min-height: 0;
+	overflow: hidden;
 	animation: fade-up 0.36s ease-out;
 }
 
 .left-panel {
-	min-height: 0;
+	min-height: auto;
 }
 
 .panel-header h2 {
@@ -226,11 +234,12 @@ body,
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	overflow: auto;
-	max-height: 280px;
+	max-height: min(300px, 34vh);
+	min-height: 0;
 }
 
 .source-title-list {
-	max-height: 220px;
+	max-height: min(220px, 26vh);
 }
 
 .source-title-card {
@@ -431,7 +440,16 @@ body,
 
 .asset-item-name {
 	font-size: var(--text-sm);
-	font-weight: 600;
+	font-weight: 400;
+	display: inline-flex;
+	gap: 8px;
+	align-items: baseline;
+}
+
+.asset-item-barcode {
+	font-size: var(--text-xs);
+	font-weight: 700;
+	color: var(--muted);
 }
 
 .asset-item-date {
@@ -445,12 +463,15 @@ body,
 	background: #f2f9fd;
 	color: #035e8a;
 	padding: 14px;
+	overflow: auto;
+	max-height: min(260px, 30vh);
 }
 
 .destination-transfer {
 	display: grid;
 	gap: 12px;
 	padding-top: 4px;
+	margin-top: auto;
 }
 
 .destination-transfer .panel-header h3 {
@@ -460,6 +481,28 @@ body,
 
 .destination-transfer .panel-header p {
 	margin: 4px 0 0;
+}
+
+.destination-title-field {
+	display: grid;
+	gap: 7px;
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+
+.destination-title-field input {
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 10px 12px;
+	font-size: var(--text-sm);
+	background: #fff;
+	color: var(--ink);
+}
+
+.destination-title-field input:focus {
+	outline: 2px solid rgba(14, 165, 233, 0.25);
+	outline-offset: 1px;
+	border-color: #8dcbe7;
 }
 
 .move-button {
@@ -510,6 +553,8 @@ body,
 	border-radius: 14px;
 	padding: 12px;
 	background: #f9fbff;
+	overflow: auto;
+	max-height: min(240px, 26vh);
 }
 
 .destination-assets h3 {
@@ -557,10 +602,35 @@ body,
 	background: #fbfcff;
 }
 
+.source-empty-state {
+	border-style: solid;
+	background: linear-gradient(180deg, #fcfdff 0%, #f7faff 100%);
+	text-align: center;
+	padding: 18px 16px;
+	min-height: 120px;
+	display: grid;
+	place-items: center;
+	font-size: var(--text-base);
+	color: #586174;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
 @media (max-width: 1080px) {
+	.shell {
+		height: auto;
+		min-height: 100vh;
+		overflow: visible;
+	}
+
 	.board {
 		grid-template-columns: 1fr;
+		flex: none;
 		min-height: auto;
+	}
+
+	.panel {
+		height: auto;
+		min-height: 0;
 	}
 
 	.hero {

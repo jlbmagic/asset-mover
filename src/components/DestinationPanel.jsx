@@ -1,4 +1,9 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+
+const alphabeticalCollator = new Intl.Collator(undefined, {
+  sensitivity: "base",
+  numeric: true,
+});
 
 function TransferStatus({ transferMutation }) {
   if (transferMutation.isPending) {
@@ -69,6 +74,21 @@ function DestinationPanel({
   transferMode,
   transferMutation,
 }) {
+  const [newTitle, setNewTitle] = useState("");
+
+  const handleDestinationTitleChange = (value) => {
+    setNewTitle(value);
+
+    if (value.trim()) {
+      setDestinationTitleId("");
+    }
+  };
+
+  const handleDestinationTitleSelect = (titleId) => {
+    setNewTitle("");
+    setDestinationTitleId(titleId);
+  };
+
   const successfulTransfer = useMemo(() => {
     if (!transferMutation.isSuccess) {
       return null;
@@ -98,7 +118,7 @@ function DestinationPanel({
   ]);
 
   const runEndTransfer = (parameter) => {
-    FileMaker.PerformScript("End Transfer", parameter);
+    FileMaker.PerformScript("End Transfer", JSON.stringify(parameter));
   };
 
   const hasSuccessfulTransfer = Boolean(successfulTransfer);
@@ -113,6 +133,27 @@ function DestinationPanel({
     Boolean(successfulTransfer.destinationCompany);
 
   const showTransferButton = !hasSuccessfulTransfer;
+  const sortedCompanies = useMemo(
+    () =>
+      [...companies].sort((left, right) =>
+        alphabeticalCollator.compare(left.name ?? "", right.name ?? "")
+      ),
+    [companies]
+  );
+  const sortedDestinationTitles = useMemo(
+    () =>
+      [...destinationTitles].sort((left, right) =>
+        alphabeticalCollator.compare(left.name ?? "", right.name ?? "")
+      ),
+    [destinationTitles]
+  );
+  const sortedDestinationAssets = useMemo(
+    () =>
+      [...(destinationTitle?.assets ?? [])].sort((left, right) =>
+        alphabeticalCollator.compare(left.name ?? "", right.name ?? "")
+      ),
+    [destinationTitle?.assets]
+  );
 
   return (
     <article className="panel right-panel">
@@ -121,13 +162,13 @@ function DestinationPanel({
         <p>Choose where incoming assets should land and run the move.</p>
       </header>
 
-      {!companies.length && (
+      {!sortedCompanies.length && (
         <p className="empty-state">No customers available.</p>
       )}
 
-      {Boolean(companies.length) && (
+      {Boolean(sortedCompanies.length) && (
         <div className="title-list">
-          {companies.map((company) => (
+          {sortedCompanies.map((company) => (
             <DestinationCompanyRow
               key={company.id}
               company={company}
@@ -138,11 +179,16 @@ function DestinationPanel({
         </div>
       )}
 
-      {isDestinationTitlesLoading && (
+      {transferMode !== "all" && !destinationCompanyId && (
+        <p className="empty-state">Select a customer to view its titles.</p>
+      )}
+
+      {Boolean(destinationCompanyId) && isDestinationTitlesLoading && (
         <p className="status status-working">Loading destination titles...</p>
       )}
 
       {!isDestinationTitlesLoading &&
+        Boolean(destinationCompanyId) &&
         transferMode !== "all" &&
         destinationTitlesError && (
           <p className="status status-error">
@@ -152,33 +198,48 @@ function DestinationPanel({
         )}
 
       {transferMode !== "all" &&
+        Boolean(destinationCompanyId) &&
         !isDestinationTitlesLoading &&
         !destinationTitlesError &&
-        !destinationTitles.length && (
+        !sortedDestinationTitles.length && (
           <p className="empty-state">No titles found for this customer.</p>
         )}
 
       {transferMode !== "all" &&
-        Boolean(destinationTitles.length) &&
+        Boolean(sortedDestinationTitles.length) &&
         !isDestinationTitlesLoading && (
           <div className="title-list">
-            {destinationTitles.map((title) => (
+            {sortedDestinationTitles.map((title) => (
               <DestinationTitleRow
                 key={title.id}
                 isActive={title.id === destinationTitleId}
-                onClick={() => setDestinationTitleId(title.id)}
+                onClick={() => handleDestinationTitleSelect(title.id)}
                 title={title}
               />
             ))}
           </div>
         )}
 
-      {transferMode !== "all" && Boolean(destinationTitle?.assets.length) && (
+      {transferMode !== "all" && (
+        <label className="destination-title-field">
+          <span>Enter new title</span>
+          <input
+            onChange={(event) =>
+              handleDestinationTitleChange(event.target.value)
+            }
+            placeholder="Enter new title"
+            type="text"
+            value={newTitle}
+          />
+        </label>
+      )}
+
+      {transferMode !== "all" && Boolean(sortedDestinationAssets.length) && (
         <div className="destination-assets">
           <h3>Existing destination assets</h3>
 
           <ul>
-            {destinationTitle.assets.map((asset) => (
+            {sortedDestinationAssets.map((asset) => (
               <li key={asset.id}>{asset.name}</li>
             ))}
           </ul>
@@ -195,7 +256,9 @@ function DestinationPanel({
           <button
             className="move-button"
             disabled={!canTransfer || transferMutation.isPending}
-            onClick={() => transferMutation.mutate()}
+            onClick={() =>
+              transferMutation.mutate({ newTitle: newTitle.trim() })
+            }
             type="button"
           >
             {transferMode === "all"
