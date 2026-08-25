@@ -7,6 +7,9 @@
 	--melon: #fb7185;
 	--line: #d7deea;
 	--muted: #5b6478;
+	--maroon-dark: #4b0d17;
+	--maroon: #6b1220;
+	--maroon-light: #8a1f2b;
 	--shadow: 0 20px 45px rgba(2, 6, 23, 0.16);
 	--radius: 18px;
 	--text-xs: 0.75rem;
@@ -32,6 +35,13 @@ body,
 		radial-gradient(circle at 0% 95%, rgba(251, 113, 133, 0.25), transparent 38%),
 		var(--paper);
 	color: var(--ink);
+}
+
+/* Ivy Mode is installed locally via Font Book; FileMaker's webviewer picks up system fonts */
+h1,
+h2,
+h3 {
+	font-family: "Ivy Mode", "Space Grotesk", "Avenir Next", "Segoe UI", sans-serif;
 }
 
 .shell {
@@ -194,7 +204,7 @@ body,
 
 .board {
 	display: grid;
-	grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 16px;
 	flex: 1;
 	min-height: 0;
@@ -219,9 +229,25 @@ body,
 	min-height: auto;
 }
 
+.customer-panel,
+.destination-panel {
+	min-width: 0;
+}
+
+.destination-panel {
+	overflow: auto;
+}
+
+.destination-selection-status {
+	margin: 0;
+	font-size: var(--text-sm);
+	color: var(--muted);
+}
+
 .panel-header h2 {
 	margin: 0;
 	font-size: var(--text-xl);
+	color: var(--maroon);
 }
 
 .panel-header p {
@@ -230,12 +256,39 @@ body,
 	color: var(--muted);
 }
 
+.panel-header h3 {
+	margin: 0;
+	font-size: var(--text-lg);
+	color: var(--maroon);
+}
+
+.asset-search-field h3 {
+	margin: 0;
+	font-size: var(--text-lg);
+	color: var(--maroon);
+}
+
+.destination-titles-header {
+	margin-top: 4px;
+}
+
 .title-list {
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	overflow: auto;
 	max-height: min(300px, 34vh);
+	min-height: 140px;
+	flex-shrink: 0;
+}
+
+.customer-list {
+	max-height: none;
 	min-height: 0;
+	flex: 1;
+}
+
+.destination-title-list {
+	max-height: 174px;
 }
 
 .source-title-list {
@@ -275,7 +328,7 @@ body,
 	border-bottom: 1px solid #edf1f8;
 	width: 100%;
 	text-align: left;
-	padding: 12px;
+	padding: 8px;
 	background: #fff;
 	cursor: pointer;
 	display: flex;
@@ -385,9 +438,14 @@ body,
 
 .asset-search-field {
 	display: grid;
+	align-content: start;
 	gap: 8px;
 	font-size: var(--text-sm);
 	color: var(--muted);
+	flex: 0 0 auto;
+}
+
+.asset-toolbar .asset-search-field {
 	flex: 1;
 }
 
@@ -507,14 +565,14 @@ body,
 
 .move-button {
 	border: 0;
-	border-radius: 14px;
+	border-radius: 999px;
 	padding: 14px;
 	font-size: var(--text-base);
 	color: #fff;
 	cursor: pointer;
 	font-weight: 700;
-	background: linear-gradient(120deg, var(--sky), var(--teal));
-	box-shadow: 0 14px 28px rgba(14, 165, 233, 0.32);
+	background: linear-gradient(160deg, var(--maroon-dark) 0%, var(--maroon) 55%, var(--maroon-light) 100%);
+	box-shadow: 0 14px 28px rgba(75, 13, 23, 0.35);
 	transition: transform 0.18s ease;
 }
 
@@ -526,6 +584,27 @@ body,
 	cursor: not-allowed;
 	opacity: 0.4;
 	transform: none;
+}
+
+.cancel-button {
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	padding: 12px;
+	font-size: var(--text-base);
+	color: var(--muted);
+	cursor: pointer;
+	font-weight: 700;
+	background: #fff;
+	transition: background 0.18s ease;
+}
+
+.cancel-button:hover {
+	background: #f6f9ff;
+}
+
+.cancel-button:disabled {
+	cursor: not-allowed;
+	opacity: 0.4;
 }
 
 .form-grid {

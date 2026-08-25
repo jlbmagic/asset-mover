@@ -26,6 +26,8 @@ export const assetMoverFieldMap = {
     recordId: "recordId",
     modId: "modId",
     name: "fieldData.CompanyName",
+    accountNumber: "fieldData.AccountNumber",
+    storageAcctName: "fieldData.StorageAcctName",
   },
   transfer: {
     sourceLayout: "api_titles_assets",

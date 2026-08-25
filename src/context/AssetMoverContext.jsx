@@ -39,6 +39,21 @@ function extractAssetsFromTitle(rawTitle) {
   );
 }
 
+function firstNonEmptyString(...values) {
+  for (const value of values) {
+    if (typeof value !== "string") {
+      continue;
+    }
+
+    const trimmed = value.trim();
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+
+  return null;
+}
+
 function normalizeTitle(rawTitle) {
   const titleFieldData = rawTitle?.fieldData ?? rawTitle ?? {};
   const assets = extractAssetsFromTitle(rawTitle);
@@ -56,6 +71,7 @@ function normalizeTitle(rawTitle) {
     name: titleFieldData.Title ?? titleFieldData.title ?? "Untitled",
     titleNumber:
       titleFieldData.TitleNumber ?? titleFieldData.titleNumber ?? "--",
+    filmNumber: titleFieldData.FilmNumber ?? titleFieldData.filmNumber ?? "",
     date: titleFieldData.Date ?? "",
     companyId: titleFieldData._kf_CompanyID ?? titleFieldData.companyId ?? "",
     assets: assets.map((asset) => ({
@@ -74,10 +90,17 @@ function normalizeTitle(rawTitle) {
       recordId: asset.recordId,
       modId: asset.modId,
       name:
-        asset["ttl_ASSET__active::AssetName__aer"] ??
-        asset.AssetName__aer ??
-        asset.assetName ??
-        "Unnamed Asset",
+        firstNonEmptyString(
+          asset["ttl_ASSET__active::Description"],
+          asset["ttl_ASSET::Description"],
+          asset.Description,
+          asset.description,
+          asset["ttl_ASSET__active::AssetName__aer"],
+          asset.AssetName__aer,
+          asset["ttl_ASSET::AssetName"],
+          asset.AssetName,
+          asset.assetName
+        ) ?? "Unnamed Asset",
       barcode:
         asset["ttl_ASSET__active::PTABarcode"] ??
         asset.PTABarcode ??
@@ -98,6 +121,28 @@ function normalizeTitle(rawTitle) {
   };
 }
 
+// Lightweight match used by the destination title-name search (no asset portal data).
+function normalizeTitleMatch(rawTitle) {
+  const titleFieldData = rawTitle?.fieldData ?? rawTitle ?? {};
+
+  return {
+    id: String(
+      titleFieldData.__kp_TitleID ??
+        titleFieldData._kp_TitleID ??
+        rawTitle?.recordId ??
+        ""
+    ),
+    titleId: titleFieldData.__kp_TitleID ?? titleFieldData._kp_TitleID ?? null,
+    recordId: rawTitle?.recordId,
+    modId: rawTitle?.modId,
+    name: titleFieldData.Title ?? titleFieldData.title ?? "Untitled",
+    filmNumber:
+      titleFieldData.FilmNumber ?? titleFieldData.filmNumber ?? "",
+    companyId: titleFieldData._kf_CompanyID ?? titleFieldData.companyId ?? "",
+    assets: [],
+  };
+}
+
 function normalizeCompany(rawCompany) {
   const companyFieldData = rawCompany?.fieldData ?? rawCompany ?? {};
 
@@ -105,7 +150,16 @@ function normalizeCompany(rawCompany) {
     id: companyFieldData.__kp_CompanyID ?? "",
     recordId: rawCompany?.recordId,
     modId: rawCompany?.modId,
-    name: companyFieldData.CompanyName ?? companyFieldData.companyName ?? "Unnamed Company",
+    name:
+      companyFieldData.CompanyName ??
+      companyFieldData.companyName ??
+      "Unnamed Company",
+    accountNumber:
+      companyFieldData.AccountNumber ?? companyFieldData.accountNumber ?? "",
+    storageAcctName:
+      companyFieldData.StorageAcctName ??
+      companyFieldData.storageAcctName ??
+      "",
   };
 }
 
@@ -374,36 +428,54 @@ export function AssetMoverProvider({
     refetchOnReconnect: false,
   });
 
+  const titles = titlesQuery.data ?? [];
+  const companies = companiesQuery.data ?? [];
+  const sourceTitleName =
+    titles.find((title) => title.id === sourceTitleId)?.name ?? "";
+
   const destinationTitlesQuery = useQuery({
-    queryKey: ["asset-mover", "destination-titles", destinationCompanyId],
+    queryKey: [
+      "asset-mover",
+      "destination-titles",
+      destinationCompanyId,
+      sourceTitleName,
+    ],
     queryFn: async () => {
-      if (!destinationCompanyId) {
+      if (!destinationCompanyId || !sourceTitleName) {
         return [];
       }
 
       if (!isFileMakerRuntime()) {
+        const term = sourceTitleName.trim().toLowerCase();
         return mockTitlesResponse
           .map(normalizeTitle)
-          .filter((title) => title.companyId === destinationCompanyId);
+          .filter(
+            (title) =>
+              title.companyId === destinationCompanyId &&
+              title.name?.trim().toLowerCase() === term
+          );
       }
 
+      // Search the destination company's titles for an existing match by name.
       const result = await runFileMakerScript(SCRIPT_NAMES.fetchData, {
-        type: "assets",
+        type: "titleSearch",
         companyId: destinationCompanyId,
+        name: sourceTitleName,
       });
-      const payload = unwrapCollection(result, ["assets", "titles"]);
+      const payload = unwrapCollection(result, ["titles"]);
 
-      return payload.map(normalizeTitle);
+      return payload.map(normalizeTitleMatch);
     },
-    enabled: Boolean(destinationCompanyId) && transferMode !== "all",
+    enabled:
+      Boolean(destinationCompanyId) &&
+      Boolean(sourceTitleName) &&
+      transferMode !== "all",
     staleTime: 30_000,
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
 
-  const titles = titlesQuery.data ?? [];
-  const companies = companiesQuery.data ?? [];
   const destinationTitles = destinationTitlesQuery.data ?? [];
 
   useEffect(() => {
@@ -413,14 +485,6 @@ export function AssetMoverProvider({
 
     setSourceTitleId(titles[0].id);
   }, [sourceTitleId, titles]);
-
-  useEffect(() => {
-    if (!companies.length || destinationCompanyId) {
-      return;
-    }
-
-    setDestinationCompanyId(companies[0].id);
-  }, [companies, destinationCompanyId]);
 
   const sourceTitle = useMemo(
     () => titles.find((title) => title.id === sourceTitleId) ?? null,
@@ -441,10 +505,19 @@ export function AssetMoverProvider({
     const hasValidSelection = destinationTitles.some(
       (title) => title.id === destinationTitleId
     );
-    if (!hasValidSelection) {
-      setDestinationTitleId(destinationTitles[0].id);
+    if (hasValidSelection) {
+      return;
     }
-  }, [destinationTitleId, destinationTitles, transferMode]);
+
+    const sourceTitleName = sourceTitle?.name?.trim().toLowerCase();
+    const matchingTitle = sourceTitleName
+      ? destinationTitles.find(
+          (title) => title.name?.trim().toLowerCase() === sourceTitleName
+        )
+      : null;
+
+    setDestinationTitleId(matchingTitle ? matchingTitle.id : "");
+  }, [destinationTitleId, destinationTitles, sourceTitle, transferMode]);
 
   const destinationTitle = useMemo(
     () =>
@@ -476,7 +549,10 @@ export function AssetMoverProvider({
   }, []);
 
   const transferMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (variables = {}) => {
+      const trimmedNewTitle = String(variables?.newTitle ?? "").trim();
+      const usesNewDestinationTitle = Boolean(trimmedNewTitle);
+
       if (!sourceTitle) {
         throw new Error("Choose a source title first.");
       }
@@ -485,8 +561,8 @@ export function AssetMoverProvider({
         throw new Error("Choose a destination company.");
       }
 
-      if (transferMode !== "all" && !destinationTitleId) {
-        throw new Error("Choose a destination title.");
+      if (transferMode !== "all" && !destinationTitleId && !trimmedNewTitle) {
+        throw new Error("Choose a destination title or enter a new title.");
       }
 
       const assetIds =
@@ -504,9 +580,20 @@ export function AssetMoverProvider({
         companyId: destinationCompanyId,
       };
 
+      const destinationTitleIdentifier =
+        destinationTitle?.titleId ?? destinationTitleId ?? null;
+      const destinationTitleRecordIdentifier =
+        destinationTitle?.recordId ?? null;
+
       if (transferMode !== "all") {
-        destinationPayload.titleId = destinationTitle?.titleId;
-        destinationPayload.titleRecordId = destinationTitle?.recordId;
+        if (usesNewDestinationTitle) {
+          destinationPayload.newTitle = trimmedNewTitle;
+          destinationPayload.title = trimmedNewTitle;
+          destinationPayload.titleName = trimmedNewTitle;
+        } else {
+          destinationPayload.titleId = destinationTitleIdentifier;
+          destinationPayload.titleRecordId = destinationTitleRecordIdentifier;
+        }
       }
 
       const payload = {
@@ -518,6 +605,15 @@ export function AssetMoverProvider({
         destination: destinationPayload,
         transferMode,
         assetIds,
+        newTitle: trimmedNewTitle,
+        destinationCompanyId,
+        destinationTitleId: usesNewDestinationTitle
+          ? null
+          : destinationTitleIdentifier,
+        destinationTitleRecordId: usesNewDestinationTitle
+          ? null
+          : destinationTitleRecordIdentifier,
+        destinationNewTitle: usesNewDestinationTitle ? trimmedNewTitle : null,
         requestedAt: new Date().toISOString(),
       };
 

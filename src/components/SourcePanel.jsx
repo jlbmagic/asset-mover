@@ -108,7 +108,12 @@ function SourcePanel({
 
       <div className="source-title-card" role="status" aria-live="polite">
         <p className="source-title-label">Source title</p>
-        <p className="source-title-name">{sourceTitle?.name ?? "Untitled"}</p>
+        <p className="source-title-name">
+          {sourceTitle?.name ?? "Untitled"}
+          {Boolean(sourceTitle?.filmNumber) && (
+            <span className="source-title-film-number">{` (Film #: ${sourceTitle.filmNumber})`}</span>
+          )}
+        </p>
         <p className="source-title-meta">
           {`${sourceTitle?.assets.length ?? 0} asset${
             (sourceTitle?.assets.length ?? 0) !== 1 ? "s" : ""

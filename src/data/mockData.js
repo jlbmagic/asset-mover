@@ -148,7 +148,9 @@ export const mockTitlesResponse = [
 export const mockCompaniesResponse = [
   {
     fieldData: {
+      AccountNumber: "ACD-1002",
       CompanyName: "Spirittaco Inc.",
+      StorageAcctName: "Spirittaco Storage",
       __kp_CompanyID: "C34602",
     },
     modId: "21",
@@ -156,7 +158,9 @@ export const mockCompaniesResponse = [
   },
   {
     fieldData: {
+      AccountNumber: "ACD-1003",
       CompanyName: "A Test Company",
+      StorageAcctName: "Test Storage",
       __kp_CompanyID: "C34603",
     },
     modId: "5",
@@ -164,7 +168,9 @@ export const mockCompaniesResponse = [
   },
   {
     fieldData: {
+      AccountNumber: "ACD-1004",
       CompanyName: "Generic Customer",
+      StorageAcctName: "Generic Storage",
       __kp_CompanyID: "C34604",
     },
     modId: "8",

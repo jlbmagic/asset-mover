@@ -70,6 +70,7 @@ function App() {
             setDestinationCompanyId={setDestinationCompanyId}
             setDestinationTitleId={setDestinationTitleId}
             sourceCompanyId={sourceTitle?.companyId ?? ""}
+            sourceTitle={sourceTitle}
             transferMode={transferMode}
             transferMutation={transferMutation}
           />
